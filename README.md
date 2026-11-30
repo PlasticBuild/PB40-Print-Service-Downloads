@@ -1,5 +1,7 @@
 # PB40 Print Service for Android
 
+[![Donate on Ko-fi](https://img.shields.io/badge/Donate-Ko--fi-FF5E5B?style=for-the-badge)](https://ko-fi.com/plasticbuild)
+
 PB40 Print Service lets Android apps print labels to paired PeriPage PB40 printers. It supports PDF label preview, cropping, and rotation. It requires Android 12 or later and a printer whose Bluetooth name starts with `PPG_PB40_`.
 
 [Download PB40 Print Service 0.3.1](https://github.com/PlasticBuild/PB40-Print-Service-Downloads/releases/download/v0.3.1/PB40-Print-Service-0.3.1.apk) · [All releases](https://github.com/PlasticBuild/PB40-Print-Service-Downloads/releases)
