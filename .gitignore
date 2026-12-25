@@ -1,0 +1,8 @@
+local-signing/
+signing/
+*.p12
+*.keystore
+*.jks
+*.apk
+.env
+local.properties

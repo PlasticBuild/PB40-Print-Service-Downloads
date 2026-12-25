@@ -14,3 +14,7 @@ PB40 Print Service lets Android apps print labels to paired PeriPage PB40 printe
 4. Open a PDF, choose **Print**, select your PB40, and choose the loaded paper size. After tapping **Print**, review the label and tap **Send to PB40**.
 
 The release includes a SHA-256 checksum for the APK.
+
+## Source code
+
+[Printing and build guide](docs/BUILD.md) · [Android sources](src/com/plasticbuild/pb40print)
