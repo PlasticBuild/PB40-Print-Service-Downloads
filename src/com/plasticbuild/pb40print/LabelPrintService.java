@@ -440,6 +440,11 @@ public final class LabelPrintService extends PrintService {
         notifications.notify(task.token, 1, note);
     }
 
+    // Main thread only. A package update would stop the service mid-job.
+    static boolean hasActiveJobs() {
+        return connected != null && (!connected.tasks.isEmpty() || !connected.completing.isEmpty());
+    }
+
     static List<Task> pendingReview() {
         List<Task> pending = new ArrayList<>();
         if (connected != null) {

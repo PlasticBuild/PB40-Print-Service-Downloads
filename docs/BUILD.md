@@ -1,4 +1,4 @@
-# PB40 Print Service 0.3.2
+# PB40 Print Service 0.4.0
 
 Android print service for paired PeriPage PB40 printers with Bluetooth names starting with `PPG_PB40_`. It uses Classic Bluetooth Serial Port Profile and the PB40 203 dpi raster format. Requires Android 12 or later.
 
@@ -26,7 +26,7 @@ The app uses Android APIs without third-party runtime dependencies. Use Windows 
 ./build.ps1 -Jdk 'C:/tools/jdk-17' -PlatformJar 'C:/Android/Sdk/platforms/android-35/android.jar' -BuildTools 'C:/Android/Sdk/build-tools/35.0.0' -SigningStore './local-signing/pb40-test.p12' -Output './PB40-Print-Service.apk'
 ```
 
-Keep the local signing store to install upgrades over an existing copy. The package name is `com.plasticbuild.pb40print`. This build uses version code 6 and target SDK 35.
+Keep the local signing store to install upgrades over an existing copy. The package name is `com.plasticbuild.pb40print`. This build uses version code 7 and target SDK 35.
 
 ## References
 
@@ -34,3 +34,7 @@ Keep the local signing store to install upgrades over an existing copy. The pack
 - [Android background activity launch restrictions](https://developer.android.com/guide/components/activities/secure-bal)
 - [PeriPage PB40 desktop drivers](https://www.ileadtek.com/en/download.html). The Mac driver describes the PB40 SD as 203 dpi and defaults to 4 × 6 in.
 - PB40 framing was checked against the PeriPage Android app 6.10.14. This project uses an independent Java implementation.
+
+## Publishing updates
+
+Publish a stable release on PlasticBuild/PB40-Print-Service-Downloads using a tag like `v0.4.0` and a matching `PB40-Print-Service-0.4.0.apk`. Increment both the version name and version code for each update. Use the original release certificate. The private source repository is independent of the public update feed.

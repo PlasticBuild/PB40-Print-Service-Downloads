@@ -10,11 +10,13 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Switch;
 
 import java.io.IOException;
 import java.util.List;
 
 public final class SetupActivity extends Activity {
+    private Updates updates;
     private LinearLayout panel;
     private TextView connection;
     private LinearLayout queue;
@@ -22,16 +24,24 @@ public final class SetupActivity extends Activity {
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
-        setTitle(R.string.app_name);
+        setTitle("PB40 Print Service");
+        updates = new Updates(this);
     }
 
     @Override protected void onResume() {
         super.onResume();
         LabelPrintService.queueListener = refreshQueue;
         show();
+        updates.onResume();
+    }
+
+    @Override protected void onDestroy() {
+        updates.close();
+        super.onDestroy();
     }
 
     @Override protected void onPause() {
+        updates.onPause();
         if (LabelPrintService.queueListener == refreshQueue) LabelPrintService.queueListener = null;
         super.onPause();
     }
@@ -74,6 +84,23 @@ public final class SetupActivity extends Activity {
         queue.setOrientation(LinearLayout.VERTICAL);
         panel.addView(queue);
         showQueue();
+        Ui.space(panel, 20);
+        Ui.text(panel, "Updates", 17, true);
+        String version = "";
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException ignored) {}
+        Ui.text(panel, "Installed version  " + version, 14, false);
+        Switch automatic = new Switch(this);
+        automatic.setText("Daily GitHub checks");
+        automatic.setTextSize(16);
+        automatic.setTextColor(Ui.TEXT);
+        automatic.setMinHeight(Ui.dp(panel, 48));
+        automatic.setChecked(updates.automatic());
+        automatic.setOnCheckedChangeListener((button, enabled) -> updates.setAutomatic(enabled));
+        panel.addView(automatic, -1, -2);
+        Ui.text(panel, "Check for new versions when you open this screen. You choose whether to download and install.", 14, false);
+        Ui.button(panel, "Check for updates", false, updates::check);
     }
 
     private void showQueue() {

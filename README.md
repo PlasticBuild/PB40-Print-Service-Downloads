@@ -4,7 +4,7 @@
 
 PB40 Print Service lets Android apps print labels to paired PeriPage PB40 printers. It supports PDF label preview, cropping, and rotation. It requires Android 12 or later and a printer whose Bluetooth name starts with `PPG_PB40_`.
 
-[Download PB40 Print Service 0.3.2](https://github.com/PlasticBuild/PB40-Print-Service-Downloads/releases/download/v0.3.2/PB40-Print-Service-0.3.2.apk) · [All releases](https://github.com/PlasticBuild/PB40-Print-Service-Downloads/releases)
+[Download PB40 Print Service 0.4.0](https://github.com/PlasticBuild/PB40-Print-Service-Downloads/releases/download/v0.4.0/PB40-Print-Service-0.4.0.apk) · [All releases](https://github.com/PlasticBuild/PB40-Print-Service-Downloads/releases)
 
 ## Install and print
 
@@ -14,6 +14,14 @@ PB40 Print Service lets Android apps print labels to paired PeriPage PB40 printe
 4. Open a PDF, choose **Print**, select your PB40, and choose the loaded paper size. After tapping **Print**, review the label and tap **Send to PB40**.
 
 The release includes a SHA-256 checksum for the APK.
+
+## Updates
+
+Install 0.4.0 manually over 0.3.2 or earlier once. Open **PB40 Print Service** and scroll to **Updates**. The app checks the [public PB40 releases](https://github.com/PlasticBuild/PB40-Print-Service-Downloads/releases) for a newer stable version when you open the setup screen, at most once per day. You can disable **Daily GitHub checks** or tap **Check for updates** at any time.
+
+The app asks before downloading. It checks the download URL, file size, SHA-256 digest, package name, version and signing certificate before opening the Android installer. Finish any print jobs first. If Android asks, allow installation from PB40 Print Service and return to the app to continue.
+
+GitHub receives the network request and your IP address. The updater sends no documents, label content or printer details. Using Android’s Print menu alone does not trigger an update check.
 
 ## Android print queue
 
