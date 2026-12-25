@@ -32,3 +32,7 @@ If a label already came out and an old error notification remains, tap **Cancel*
 ## Source code
 
 [Printing and build guide](docs/BUILD.md) · [Android sources](src/com/plasticbuild/pb40print)
+
+## License
+
+The [PlasticBuild Source-Available License 1.0](LICENSE) permits free personal and internal business use. You may share original or modified versions for free with corresponding source, attribution and the same license. Selling either version, including in a paid bundle, requires separate written permission. Third-party materials retain their own terms.
