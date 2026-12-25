@@ -41,6 +41,8 @@ import java.util.concurrent.Future;
 
 public final class LabelPrintService extends PrintService {
     private static final String SENDING = "pb40.sending";
+    private static final String CONFIRMED = "pb40.confirmed";
+    private static final String RETRYABLE = "pb40.retryable";
     private static final String CHANNEL = "label_review";
     private static LabelPrintService connected;
     static Runnable queueListener;
@@ -50,7 +52,11 @@ public final class LabelPrintService extends PrintService {
     private final ExecutorService printer = Executors.newSingleThreadExecutor();
     private final Map<PrintJobId, Task> tasks = new HashMap<>();
 
+    // Only the main thread talks to Android's PrintJob objects.
+    private final Map<PrintJobId, PrintJob> completing = new HashMap<>();
+
     static final class Task {
+        final PrintJobId id;
         final PrintJob job;
         final String token = UUID.randomUUID().toString();
         final String title;
@@ -63,6 +69,7 @@ public final class LabelPrintService extends PrintService {
         volatile ParcelFileDescriptor source;
         volatile Pb40Bluetooth link;
         volatile boolean abandoned;
+        volatile boolean delivered;
         boolean waiting;
         int reviewCrop;
         int reviewRotation;
@@ -74,6 +81,7 @@ public final class LabelPrintService extends PrintService {
 
         Task(PrintJob job, File pdf, ParcelFileDescriptor source, boolean autoOpen) {
             this.job = job;
+            id = job.getId();
             this.pdf = pdf;
             preparedPreview = new File(pdf.getParentFile(), "preview-" + pdf.getName());
             this.source = source;
@@ -109,18 +117,13 @@ public final class LabelPrintService extends PrintService {
     @Override protected void onConnected() {
         connected = this;
         files.execute(() -> PreviewFiles.prune(this));
-        for (PrintJob job : getActivePrintJobs()) {
-            if (!job.isQueued() && SENDING.equals(job.getTag())) {
-                job.fail("Printing was interrupted. Check the label before retrying.");
-            } else {
-                onPrintJobQueued(job);
-            }
-        }
+        for (PrintJob job : getActivePrintJobs()) onPrintJobQueued(job);
         changed();
     }
 
     @Override protected void onDisconnected() {
         if (connected == this) connected = null;
+        completing.clear();
         for (Task task : new ArrayList<>(tasks.values())) remove(task);
         changed();
     }
@@ -134,7 +137,19 @@ public final class LabelPrintService extends PrintService {
     }
 
     @Override protected void onPrintJobQueued(PrintJob job) {
-        if (tasks.containsKey(job.getId())) return;
+        PrintJobId id = job.getId();
+        if (tasks.containsKey(id) || completing.containsKey(id) || terminal(job)) return;
+        String tag = job.getTag();
+        if (CONFIRMED.equals(tag) || Delivery.confirmed(this, id)) {
+            finishConfirmed(job);
+            return;
+        }
+        if (SENDING.equals(tag)) {
+            // A lost connection while printing has an unknown outcome. Never replay it automatically.
+            job.setTag(RETRYABLE);
+            job.fail("Printing was interrupted. Check the label before retrying.");
+            return;
+        }
         boolean autoOpen = job.isQueued();
         if (!job.isStarted() && !job.start()) return;
         if (!job.setTag("pb40.staging")) {
@@ -159,6 +174,31 @@ public final class LabelPrintService extends PrintService {
         Task task = new Task(job, pdf, source, autoOpen);
         tasks.put(job.getId(), task);
         files.execute(() -> stage(task));
+    }
+
+    private static boolean terminal(PrintJob job) {
+        return job.isCompleted() || job.isCancelled() || job.isFailed();
+    }
+
+    private void finishConfirmed(PrintJob job) {
+        if (completing.putIfAbsent(job.getId(), job) == null) completeOnly(job, 0);
+    }
+
+    private void completeOnly(PrintJob job, int attempt) {
+        PrintJobId id = job.getId();
+        if (completing.get(id) != job) return;
+        boolean done = terminal(job);
+        if (!done && (job.isStarted() || job.start())) {
+            job.setTag(CONFIRMED);
+            done = job.complete() || terminal(job);
+        }
+        if (done || attempt >= 5) {
+            // Both the receipt and the spooler tag survive this retry window. Rebinding
+            // returns here without opening a PDF or establishing another Bluetooth link.
+            completing.remove(id);
+        } else {
+            main.postDelayed(() -> completeOnly(job, attempt + 1), 250L << attempt);
+        }
     }
 
     private void stage(Task task) {
@@ -293,7 +333,7 @@ public final class LabelPrintService extends PrintService {
             try (PdfRenderer document = LabelRaster.open(input);
                  Pb40Bluetooth link = new Pb40Bluetooth(Pb40Bluetooth.find(this, task.address))) {
                 int pages = document.getPageCount();
-                if (pages == 0) throw new IOException("The PDF contains no printable pages.");
+                if (pages == 0 || task.copies < 1) throw new IOException("The PDF contains no printable pages.");
                 task.link = link;
                 task.check();
                 link.connect();
@@ -316,6 +356,10 @@ public final class LabelPrintService extends PrintService {
                             try {
                                 task.check();
                                 link.print(raster);
+                                if (copy == task.copies - 1 && pageIndex == pages - 1) {
+                                    task.delivered = true;
+                                    Delivery.remember(this, task.id);
+                                }
                             } finally {
                                 raster.recycle();
                             }
@@ -327,12 +371,7 @@ public final class LabelPrintService extends PrintService {
                     }
                 }
             }
-            main.post(() -> {
-                if (task.abandoned) return;
-                task.job.complete();
-                deletePreview(task.options.preview);
-                remove(task);
-            });
+            main.post(() -> delivered(task));
         } catch (IOException e) {
             String detail = e.getMessage();
             main.post(() -> failed(task, detail == null ? "Couldn’t print the label." : detail));
@@ -344,7 +383,15 @@ public final class LabelPrintService extends PrintService {
         }
     }
 
+    private void delivered(Task task) {
+        if (task.abandoned) return;
+        finishConfirmed(task.job);
+        deletePreview(task.options.preview);
+        remove(task);
+    }
+
     @Override protected void onRequestCancelPrintJob(PrintJob job) {
+        completing.remove(job.getId());
         Task task = tasks.get(job.getId());
         if (task != null) remove(task);
         deletePreview(job.getAdvancedStringOption(JobOptions.PREVIEW));
@@ -358,13 +405,20 @@ public final class LabelPrintService extends PrintService {
 
     private void failed(Task task, String reason) {
         if (task.abandoned) return;
+        // Errors from closing the socket or PDF cannot undo the final printer reply.
+        if (task.delivered) {
+            delivered(task);
+            return;
+        }
+        // An actual failure remains visible. Android's explicit Restart can retry it.
+        task.job.setTag(RETRYABLE);
         task.job.fail(reason);
         remove(task);
     }
 
     private void remove(Task task) {
         task.abandon();
-        tasks.remove(task.job.getId());
+        tasks.remove(task.id, task);
         getSystemService(NotificationManager.class).cancel(task.token, 1);
         changed();
     }
